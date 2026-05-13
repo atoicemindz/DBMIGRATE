@@ -1,8 +1,11 @@
+import os
 import logging
 import sys
+import pymssql
+import psycopg2
+import config
 
 def setup_logging():
-    """Mengatur logging ke file dan console"""
     logger = logging.getLogger("migration_logger")
     logger.setLevel(logging.INFO)
 
@@ -23,6 +26,7 @@ def setup_logging():
         logger.addHandler(console_handler)
 
     return logger
+
 def clean_name(name):
     """
     Mengubah nama menjadi lowercase dan membungkusnya dengan kutip ganda.
@@ -44,3 +48,51 @@ def clean_name(name):
 def format_columns(col_list):
     """Mengubah list nama kolom menjadi string yang dipisahkan koma"""
     return ", ".join([clean_name(col) for col in col_list])
+
+def check_connections():
+    """Verifies connectivity to both databases."""
+    # Ambil logger yang sudah di-setup sebelumnya
+    logger = logging.getLogger("migration_logger")
+    
+    logger.info("=== Initiating Database Connection Verification ===")
+    status_ok = True
+    ms_conn = None
+    pg_conn = None
+
+    # 1. Cek Koneksi MSSQL (Sumber)
+    try:
+        ms_conn = pymssql.connect(**config.get_ms_config())
+        logger.info("[OK] Successfully established connection to the Source MSSQL Database.")
+    except Exception as e:
+        logger.error(f"[FAILED] Unable to connect to the Source MSSQL Database: {e}")
+        status_ok = False
+
+    # 2. Cek Koneksi PostgreSQL (Tujuan)
+    try:
+        pg_conn = psycopg2.connect(**config.get_pg_config())
+        logger.info("[OK] Successfully established connection to the Target PostgreSQL Database.")
+    except Exception as e:
+        logger.error(f"[FAILED] Unable to connect to the Target PostgreSQL Database: {e}")
+        status_ok = False
+
+    # Tutup koneksi pengetesan
+    if ms_conn: ms_conn.close()
+    if pg_conn: pg_conn.close()
+
+    logger.info("=== Connection Verification Concluded ===")
+    return status_ok
+
+def save_sql_to_file(subfolder, file_name, sql_content):
+    """
+    Menyimpan query SQL ke dalam file terpisah.
+    Otomatis membuat folder 'exported_sql/{subfolder}' jika belum ada.
+    """
+    base_dir = "exported_sql"
+    target_dir = os.path.join(base_dir, subfolder)
+    
+    if not os.path.exists(target_dir):
+        os.makedirs(target_dir)
+        
+    file_path = os.path.join(target_dir, file_name)
+    with open(file_path, "w", encoding="utf-8") as f:
+        f.write(sql_content)
