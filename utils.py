@@ -51,7 +51,6 @@ def format_columns(col_list):
 
 def check_connections():
     """Verifies connectivity to both databases."""
-    # Ambil logger yang sudah di-setup sebelumnya
     logger = logging.getLogger("migration_logger")
     
     logger.info("=== Initiating Database Connection Verification ===")
@@ -59,23 +58,27 @@ def check_connections():
     ms_conn = None
     pg_conn = None
 
-    # 1. Cek Koneksi MSSQL (Sumber)
+    ms_cfg = config.get_ms_config()
+    ms_server = ms_cfg.get('server') or ms_cfg.get('host', 'Unknown')
+    ms_db = ms_cfg.get('database', 'Unknown')
     try:
-        ms_conn = pymssql.connect(**config.get_ms_config())
-        logger.info("[OK] Successfully established connection to the Source MSSQL Database.")
+        ms_conn = pymssql.connect(**ms_cfg)
+        logger.info(f"[OK] Successfully established connection to the Source MSSQL Database. (Server: {ms_server}, DB: {ms_db})")
     except Exception as e:
-        logger.error(f"[FAILED] Unable to connect to the Source MSSQL Database: {e}")
+        logger.error(f"[FAILED] Unable to connect to the Source MSSQL Database [{ms_server} -> {ms_db}]: {e}")
+        status_ok = False
+    
+    pg_cfg = config.get_pg_config()
+    pg_host = pg_cfg.get('host', 'Unknown')
+    pg_db = pg_cfg.get('database', 'Unknown')
+
+    try:
+        pg_conn = psycopg2.connect(**pg_cfg)
+        logger.info(f"[OK] Successfully established connection to the Target PostgreSQL Database. (Host: {pg_host}, DB: {pg_db})")
+    except Exception as e:
+        logger.error(f"[FAILED] Unable to connect to the Target PostgreSQL Database [{pg_host} -> {pg_db}]: {e}")
         status_ok = False
 
-    # 2. Cek Koneksi PostgreSQL (Tujuan)
-    try:
-        pg_conn = psycopg2.connect(**config.get_pg_config())
-        logger.info("[OK] Successfully established connection to the Target PostgreSQL Database.")
-    except Exception as e:
-        logger.error(f"[FAILED] Unable to connect to the Target PostgreSQL Database: {e}")
-        status_ok = False
-
-    # Tutup koneksi pengetesan
     if ms_conn: ms_conn.close()
     if pg_conn: pg_conn.close()
 
@@ -83,12 +86,10 @@ def check_connections():
     return status_ok
 
 def save_sql_to_file(subfolder, file_name, sql_content):
-    """
-    Menyimpan query SQL ke dalam file terpisah.
-    Otomatis membuat folder 'exported_sql/{subfolder}' jika belum ada.
-    """
     base_dir = "exported_sql"
-    target_dir = os.path.join(base_dir, subfolder)
+    pg_cfg = config.get_pg_config()
+    db_name = pg_cfg.get('database', pg_cfg.get('dbname', 'unknown_db'))
+    target_dir = os.path.join(base_dir, db_name, subfolder)
     
     if not os.path.exists(target_dir):
         os.makedirs(target_dir)
