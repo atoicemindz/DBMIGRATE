@@ -4,6 +4,8 @@ from migrate_schema import execute_create_tables
 from migrate_data import execute_global_migration, execute_sequence_sync
 from migrate_keys import execute_keys_migration
 from migrate_indexes import execute_indexes_migration
+from migrate_triggers import execute_triggers_migration
+from migrate_sp import execute_sp_migration
 
 logger = setup_logging()
 
@@ -13,18 +15,19 @@ def display_menu():
     print("   ENTERPRISE DATABASE MIGRATION UTILITY - SYSTEM CONSOLE")
     print("="*80)
     print(" [1] Verify Database Connectivity (Pre-flight Check)")
-    print(" [2] Migrate Table Structures (CREATE TABLE)")
+    print(" [2] Migrate Table Structures")
     print(" [3] Migrate Data & Synchronize Sequences")
     print(" [4] Migrate Primary & Foreign Keys")
     print(" [5] Migrate Indexes")
-    print(" [6] Migrate Triggers (Pending)")
+    print(" [6] Migrate Triggers")
+    print(" [7] Migrate Stored Procedures")
     print(" [0] Exit Application")
     print("="*80)
 
 def main():
     while True:
         display_menu()
-        choice = input(" Select an operational phase [0-6]: ").strip()
+        choice = input(" Select an operational phase [0-7]: ").strip()
 
         if choice == '1':
             logger.info("User initiated: Manual Connection Verification.")
@@ -53,7 +56,14 @@ def main():
                 execute_indexes_migration()
 
         elif choice in ['6']:
-            print("\n [!] This architectural phase is currently under development. Please select an active phase.")
+            logger.info("User initiated Phase 6: Trigger Extraction.")
+            if check_connections():
+                execute_triggers_migration()
+
+        elif choice == '7': # ---> TAMBAHAN HANDLER BARU
+            logger.info("User initiated Phase 7: Stored Procedure Migration.")
+            if check_connections():
+                execute_sp_migration()
 
         elif choice == '0':
             print("\n Shutting down migration utility. Goodbye!")
